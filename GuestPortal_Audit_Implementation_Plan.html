@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Guest Portal Audit Log Implementation Plan</title>
+  <style>
+    :root {
+      --bg: #f5f0e8;
+      --surface: #fffdf8;
+      --surface-2: #f7f2ea;
+      --ink: #182126;
+      --muted: #5d6a71;
+      --line: #d8cec0;
+      --accent: #0f6a74;
+      --accent-2: #8a4f1d;
+      --ok: #22664d;
+      --warn: #9a5d15;
+      --danger: #8d2f36;
+      --shadow: 0 16px 36px rgba(24, 33, 38, 0.08);
+      --radius: 8px;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "Helvetica Neue", sans-serif;
+      color: var(--ink);
+      background:
+        linear-gradient(180deg, rgba(15,106,116,0.08), rgba(15,106,116,0) 26%),
+        var(--bg);
+    }
+
+    .page {
+      width: min(1360px, calc(100vw - 28px));
+      margin: 0 auto;
+      padding: 22px 0 44px;
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: 1.5fr 0.95fr;
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+
+    .panel, .stat, section, .node, details {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    .panel {
+      padding: 26px;
+    }
+
+    h1, h2 {
+      font-family: Georgia, "Times New Roman", serif;
+      letter-spacing: 0;
+    }
+
+    h1 {
+      margin: 0 0 10px;
+      font-size: clamp(2rem, 2.8vw, 3.15rem);
+      line-height: 1.04;
+    }
+
+    h2 {
+      margin: 0 0 14px;
+      font-size: 1.7rem;
+    }
+
+    h3 {
+      margin: 0 0 10px;
+      font-size: 1.05rem;
+    }
+
+    p, li, td, th {
+      line-height: 1.55;
+    }
+
+    .lead {
+      color: var(--muted);
+      max-width: 78ch;
+      margin: 0;
+    }
+
+    .meta {
+      display: grid;
+      gap: 12px;
+      align-content: start;
+    }
+
+    .meta-block {
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface-2);
+    }
+
+    .meta-block p {
+      margin: 0;
+      color: var(--muted);
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .stat {
+      padding: 16px;
+      min-height: 110px;
+    }
+
+    .eyebrow {
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    .big {
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin-top: 8px;
+    }
+
+    .small {
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    nav {
+      position: sticky;
+      top: 12px;
+      z-index: 2;
+      margin-bottom: 18px;
+    }
+
+    .toc {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 12px;
+      background: rgba(255,253,248,0.94);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      backdrop-filter: blur(8px);
+      box-shadow: var(--shadow);
+    }
+
+    .toc a {
+      text-decoration: none;
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 8px 12px;
+      background: #fff;
+      font-size: 0.92rem;
+    }
+
+    section {
+      padding: 22px;
+      margin-bottom: 18px;
+    }
+
+    .grid-2, .grid-3 {
+      display: grid;
+      gap: 14px;
+    }
+
+    .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+    .card {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+
+    .tag {
+      display: inline-block;
+      padding: 6px 10px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      margin: 0 8px 8px 0;
+      font-size: 0.9rem;
+      background: #fff;
+    }
+
+    .flow {
+      display: grid;
+      gap: 12px;
+    }
+
+    .step {
+      display: grid;
+      grid-template-columns: 44px 1fr;
+      gap: 12px;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #fff;
+    }
+
+    .step .n {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 700;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #fff;
+    }
+
+    th, td {
+      text-align: left;
+      vertical-align: top;
+      border-bottom: 1px solid var(--line);
+      padding: 11px 10px;
+    }
+
+    th {
+      background: rgba(15,106,116,0.06);
+      color: var(--muted);
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    details {
+      overflow: hidden;
+    }
+
+    details + details {
+      margin-top: 12px;
+    }
+
+    summary {
+      cursor: pointer;
+      list-style: none;
+      padding: 16px 18px;
+      font-weight: 600;
+      background: linear-gradient(180deg, rgba(15,106,116,0.07), transparent);
+    }
+
+    summary::-webkit-details-marker { display: none; }
+
+    .body {
+      padding: 0 18px 18px;
+      border-top: 1px solid var(--line);
+    }
+
+    code {
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 0.92em;
+      background: rgba(15,106,116,0.06);
+      border: 1px solid rgba(15,106,116,0.12);
+      border-radius: 4px;
+      padding: 1px 5px;
+    }
+
+    .mindmap {
+      overflow-x: auto;
+      padding-bottom: 8px;
+    }
+
+    .mind-grid {
+      min-width: 1100px;
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .mind-root {
+      padding: 18px;
+      background: linear-gradient(180deg, rgba(15,106,116,0.12), rgba(15,106,116,0.03));
+    }
+
+    .mind-root strong {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 1.08rem;
+    }
+
+    .mind-columns {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .mind-branch {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #fff;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+
+    .mind-branch h3 {
+      margin: 0;
+      padding: 14px 16px;
+      background: rgba(15,106,116,0.07);
+      border-bottom: 1px solid var(--line);
+      font-size: 0.98rem;
+    }
+
+    .mind-list {
+      padding: 12px;
+      display: grid;
+      gap: 10px;
+    }
+
+    .node {
+      display: block;
+      text-align: left;
+      padding: 12px 14px;
+      background: var(--surface-2);
+    }
+
+    .node strong {
+      display: block;
+      margin-bottom: 6px;
+    }
+
+    .ok { color: var(--ok); font-weight: 700; }
+    .warn { color: var(--warn); font-weight: 700; }
+    .danger { color: var(--danger); font-weight: 700; }
+    .muted { color: var(--muted); }
+
+    @media (max-width: 980px) {
+      .hero, .stats, .grid-2, .grid-3 {
+        grid-template-columns: 1fr;
+      }
+      .page {
+        width: min(100vw - 18px, 1360px);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="hero">
+      <div class="panel">
+        <div class="eyebrow">Implementation Planning Artifact</div>
+        <h1>Guest Portal Audit Log Plan</h1>
+        <p class="lead">
+          This document defines the approved planning model for writing Guest Portal audit logs by using
+          <code>HotelResWeb_AuditTail_WriteToLog</code> only. It covers module setup, process taxonomy, reference mapping,
+          feature coverage, rollout order, capability limits, and the exact planning rules to apply before any stored procedure change.
+        </p>
+      </div>
+      <div class="meta">
+        <div class="meta-block">
+          <h3>Planning Boundaries</h3>
+          <p>No stored procedure modifications are included here. This is a design and execution plan only.</p>
+        </div>
+        <div class="meta-block">
+          <h3>Approved Inputs</h3>
+          <p>
+            Module <code>GP</code>, process-per-feature model, <code>UserId = -1</code>, and
+            <code>HotelResWeb_AuditTail_WriteToLog</code> only.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat">
+        <div class="eyebrow">Module</div>
+        <div class="big">GP</div>
+        <div class="small">New audit module for Guest Portal only.</div>
+      </div>
+      <div class="stat">
+        <div class="eyebrow">Audit User</div>
+        <div class="big">-1</div>
+        <div class="small">Dedicated Guest Portal audit actor.</div>
+      </div>
+      <div class="stat">
+        <div class="eyebrow">Processes</div>
+        <div class="big">14</div>
+        <div class="small">One process code per Guest Portal feature area.</div>
+      </div>
+      <div class="stat">
+        <div class="eyebrow">Write Method</div>
+        <div class="big">1 SP</div>
+        <div class="small">Use <code>HotelResWeb_AuditTail_WriteToLog</code> only.</div>
+      </div>
+    </div>
+
+    <nav>
+      <div class="toc">
+        <a href="#summary">Summary</a>
+        <a href="#model">Audit Model</a>
+        <a href="#mindmap">Mind Map</a>
+        <a href="#processes">Process Codes</a>
+        <a href="#scope">Scope</a>
+        <a href="#rules">Implementation Rules</a>
+        <a href="#matrix">Feature Matrix</a>
+        <a href="#rollout">Rollout</a>
+        <a href="#risks">Constraints</a>
+      </div>
+    </nav>
+
+    <section id="summary">
+      <h2>Planning Summary</h2>
+      <div class="grid-2">
+        <div class="card">
+          <h3>What this plan is solving</h3>
+          <p>
+            Add a Guest Portal audit layer that writes into the existing AuditTail system by using the same logging model already
+            used elsewhere in <code>HotelResWeb</code>, but with a distinct Guest Portal module and feature-specific process codes.
+          </p>
+        </div>
+        <div class="card">
+          <h3>What this plan is not doing</h3>
+          <p>
+            This plan does not change stored procedures yet, does not introduce a new audit engine, and does not use
+            <code>HotelResWeb_AuditTail_WriteToLog_BeforeChange</code>.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section id="model">
+      <h2>Approved Audit Model</h2>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Core values to use</h3>
+          <p><code>Module = 'GP'</code></p>
+          <p><code>UserId = -1</code></p>
+          <p><code>Write procedure = HotelResWeb_AuditTail_WriteToLog</code></p>
+          <p>Action codes remain the standard audit actions: <code>I</code>, <code>U</code>, <code>D</code>.</p>
+        </div>
+        <div class="card">
+          <h3>Reference field standard</h3>
+          <p><code>Reference01 = ReservationNo</code></p>
+          <p><code>Reference02 = GuestPortalLoginId / UUID / Session key</code></p>
+          <p><code>Reference03 = RoomId</code></p>
+          <p><code>Reference04 = Primary business key</code></p>
+          <p><code>Reference05 = Event summary</code></p>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:14px;">
+        <h3>Reference usage guidance</h3>
+        <div class="tag">Reference01: reservation context</div>
+        <div class="tag">Reference02: guest portal identity/session context</div>
+        <div class="tag">Reference03: room identity, not room number</div>
+        <div class="tag">Reference04: main affected record id</div>
+        <div class="tag">Reference05: short event or business summary</div>
+      </div>
+    </section>
+
+    <section id="mindmap">
+      <h2>Mind Map</h2>
+      <div class="mindmap">
+        <div class="mind-grid">
+          <div class="node mind-root">
+            <strong>Guest Portal Audit Plan</strong>
+            Use AuditTail with a dedicated Guest Portal module, standard references, feature-based process codes, and one writer only.
+          </div>
+          <div class="mind-columns">
+            <div class="mind-branch">
+              <h3>Audit Identity</h3>
+              <div class="mind-list">
+                <div class="node">
+                  <strong>Module</strong>
+                  <code>GP = GuestPortal</code>
+                </div>
+                <div class="node">
+                  <strong>User</strong>
+                  <code>UserId = -1</code> for Guest Portal-driven activity
+                </div>
+                <div class="node">
+                  <strong>Writer</strong>
+                  <code>HotelResWeb_AuditTail_WriteToLog</code> only
+                </div>
+              </div>
+            </div>
+
+            <div class="mind-branch">
+              <h3>Reference Mapping</h3>
+              <div class="mind-list">
+                <div class="node">
+                  <strong>Reference01</strong>
+                  Reservation number
+                </div>
+                <div class="node">
+                  <strong>Reference02</strong>
+                  Guest Portal login id, UUID, or session key
+                </div>
+                <div class="node">
+                  <strong>Reference03</strong>
+                  RoomId
+                </div>
+                <div class="node">
+                  <strong>Reference04</strong>
+                  Primary business key
+                </div>
+                <div class="node">
+                  <strong>Reference05</strong>
+                  Short event summary
+                </div>
+              </div>
+            </div>
+
+            <div class="mind-branch">
+              <h3>Metadata Setup</h3>
+              <div class="mind-list">
+                <div class="node">
+                  <strong>AuditTrialModules</strong>
+                  Add <code>GP</code>
+                </div>
+                <div class="node">
+                  <strong>AuditTrialProcesses</strong>
+                  Add 14 Guest Portal process codes
+                </div>
+                <div class="node">
+                  <strong>AuditTrialReferenceTables</strong>
+                  Add lookup mappings for readable output
+                </div>
+              </div>
+            </div>
+
+            <div class="mind-branch">
+              <h3>Feature Coverage</h3>
+              <div class="mind-list">
+                <div class="node">
+                  <strong>GuestPortal tables</strong>
+                  Login, notifications, complaints, laundry, POS, payment, transport, wake-up, feedback
+                </div>
+                <div class="node">
+                  <strong>Related base tables</strong>
+                  <code>GuestProfiles</code>, <code>ReservationProfiles</code>, <code>ReservationHeaders</code>, <code>Folio*</code>, posting-related tables
+                </div>
+              </div>
+            </div>
+
+            <div class="mind-branch">
+              <h3>Process Groups</h3>
+              <div class="mind-list">
+                <div class="node">
+                  <strong>Business features</strong>
+                  <code>GPLOGIN</code>, <code>GPPROFILE</code>, <code>GPCHECKIN</code>, <code>GPROOMREQ</code>, <code>GPCOMPLAINT</code>, <code>GPNOTIFY</code>, <code>GPLAUNDRY</code>
+                </div>
+                <div class="node">
+                  <strong>Operational features</strong>
+                  <code>GPPOS</code>, <code>GPPAY</code>, <code>GPSTAY</code>, <code>GPTRANSPORT</code>, <code>GPWAKE</code>, <code>GPFEEDBACK</code>, <code>GPAPI</code>
+                </div>
+              </div>
+            </div>
+
+            <div class="mind-branch">
+              <h3>Planning Limits</h3>
+              <div class="mind-list">
+                <div class="node">
+                  <strong>Row-based audit only</strong>
+                  The writer can audit only persisted row changes
+                </div>
+                <div class="node">
+                  <strong>No SP edits yet</strong>
+                  Stored procedures remain unchanged until approved
+                </div>
+                <div class="node">
+                  <strong>No BeforeChange</strong>
+                  This plan excludes <code>HotelResWeb_AuditTail_WriteToLog_BeforeChange</code>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="processes">
+      <h2>Process Codes and Meaning</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Process Code</th>
+            <th>Feature Scope</th>
+            <th>Typical Tables / Flows</th>
+            <th>Typical Event Examples</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>GPLOGIN</code></td>
+            <td>Login, session, magic link, portal access</td>
+            <td><code>GuestPortal_Logins</code>, <code>GuestPortal_Logins_Logs</code>, login save/verify procedures</td>
+            <td>login create, session refresh, logout-like state update</td>
+          </tr>
+          <tr>
+            <td><code>GPPROFILE</code></td>
+            <td>Guest profile and guest contact related changes</td>
+            <td><code>GuestProfiles</code>, guest communication/profile tables, portal user details update flows</td>
+            <td>profile edit, contact update, sharer update</td>
+          </tr>
+          <tr>
+            <td><code>GPCHECKIN</code></td>
+            <td>Pre-arrival and quick check-in activity</td>
+            <td>quick check-in update tables, document capture tables, reservation-linked pre-arrival data</td>
+            <td>check-in data submit, validation update, document write</td>
+          </tr>
+          <tr>
+            <td><code>GPROOMREQ</code></td>
+            <td>Room request lifecycle</td>
+            <td><code>GuestPortal_RoomRequest</code>, <code>GuestPortal_RoomRequestWiseActions</code></td>
+            <td>request create, status update, action row insert</td>
+          </tr>
+          <tr>
+            <td><code>GPCOMPLAINT</code></td>
+            <td>Complaint lifecycle</td>
+            <td><code>GuestPortal_GuestComplaints</code>, <code>GuestPortal_GuestComplaintWiseActions</code></td>
+            <td>complaint create, complaint action, complaint close</td>
+          </tr>
+          <tr>
+            <td><code>GPNOTIFY</code></td>
+            <td>Notifications and guest-facing messages</td>
+            <td><code>GuestPortal_GuestNotifications</code>, <code>GuestPortal_Notifications</code></td>
+            <td>notification create, read flag update, send tracking update</td>
+          </tr>
+          <tr>
+            <td><code>GPLAUNDRY</code></td>
+            <td>Laundry request and item activity</td>
+            <td><code>GuestPortal_LaundryHeaders</code>, <code>GuestPortal_LaundryDetails</code></td>
+            <td>laundry request create, detail add, status update</td>
+          </tr>
+          <tr>
+            <td><code>GPPOS</code></td>
+            <td>Guest Portal POS order lifecycle</td>
+            <td><code>GuestPortal_POSOrderHeader</code>, <code>GuestPortal_POSOrderDetail</code>, POS status tables</td>
+            <td>order create, item update, order status change</td>
+          </tr>
+          <tr>
+            <td><code>GPPAY</code></td>
+            <td>Payments, advance requests, settlement outcomes</td>
+            <td><code>GuestPortal_AdvancePaymentRequests</code>, <code>GuestPortal_PaymentResponses</code>, folio settlement tables</td>
+            <td>payment attempt row, payment response, settlement write</td>
+          </tr>
+          <tr>
+            <td><code>GPSTAY</code></td>
+            <td>Stay change and stay-management activity</td>
+            <td><code>GuestPortal_StayChangeRequest</code>, related reservation tables touched by portal stay flows</td>
+            <td>stay extension request, status update, stay change action</td>
+          </tr>
+          <tr>
+            <td><code>GPTRANSPORT</code></td>
+            <td>Transport booking lifecycle</td>
+            <td><code>GuestPortal_Transports</code>, transport action procedures</td>
+            <td>transport create, update, cancel, action row insert</td>
+          </tr>
+          <tr>
+            <td><code>GPWAKE</code></td>
+            <td>Wake-up call activity</td>
+            <td><code>GuestPortal_WakeupCalls</code></td>
+            <td>wake-up call create, reschedule, delete</td>
+          </tr>
+          <tr>
+            <td><code>GPFEEDBACK</code></td>
+            <td>Feedback and rating submission</td>
+            <td><code>GuestPortal_FeedbackAnswers</code>, related feedback tables</td>
+            <td>feedback answer insert, rating update</td>
+          </tr>
+          <tr>
+            <td><code>GPAPI</code></td>
+            <td>Technical integration events that still persist rows</td>
+            <td>API log tables, mobile POS document logs, request/response persistence tables</td>
+            <td><code>API:VerifyLogin</code>, document log row, send log row</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="scope">
+      <h2>Audit Scope</h2>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Direct Guest Portal tables</h3>
+          <p>
+            All relevant <code>GuestPortal_*</code> business tables should be considered in scope, especially those that record
+            changes in guest-facing workflows: login, notifications, complaints, room requests, POS, payment, stay changes,
+            transports, wake-up calls, laundry, profile support tables, and feedback.
+          </p>
+        </div>
+        <div class="card">
+          <h3>Related base tables</h3>
+          <p>
+            Base application tables touched through Guest Portal flows are also in scope. Examples include
+            <code>GuestProfiles</code>, <code>ReservationProfiles</code>, <code>ReservationHeaders</code>, <code>Folio*</code>,
+            posting-related tables, and any reservation-linked records updated by Guest Portal procedures.
+          </p>
+        </div>
+      </div>
+      <div class="card" style="margin-top:14px;">
+        <h3>Scope interpretation rule</h3>
+        <p>
+          If a Guest Portal procedure persists or changes a row that represents a business-relevant action, that row is a candidate
+          for AuditTail logging under module <code>GP</code>, even if the physical table name does not start with <code>GuestPortal_</code>.
+        </p>
+      </div>
+    </section>
+
+    <section id="rules">
+      <h2>Implementation Rules</h2>
+      <div class="flow">
+        <div class="step">
+          <div class="n">1</div>
+          <div>
+            <h3>Use one writer only</h3>
+            <p>
+              Every planned Guest Portal audit entry must use <code>HotelResWeb_AuditTail_WriteToLog</code> only.
+              Do not use <code>HotelResWeb_AuditTail_WriteToLog_BeforeChange</code> in this plan.
+            </p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="n">2</div>
+          <div>
+            <h3>Log after successful persistence</h3>
+            <p>
+              The audit call should be placed only after the actual <code>INSERT</code>, <code>UPDATE</code>, or <code>DELETE</code>
+              succeeds and the final identity or primary key is known.
+            </p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="n">3</div>
+          <div>
+            <h3>Log the table that truly changed</h3>
+            <p>
+              If one Guest Portal action updates multiple tables, the plan should log each materially changed table rather than only the entry SP.
+            </p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="n">4</div>
+          <div>
+            <h3>Keep reference fields consistent</h3>
+            <p>
+              The same feature should use the same reference mapping pattern across all procedures so filtering and reporting stay usable.
+            </p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="n">5</div>
+          <div>
+            <h3>Use row-backed activity only</h3>
+            <p>
+              This plan can only audit activities that persist to an actual row. Pure transient events without a stored row are outside the capability
+              of <code>HotelResWeb_AuditTail_WriteToLog</code>.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="matrix">
+      <h2>Feature Planning Matrix</h2>
+      <details open>
+        <summary>Feature-to-audit mapping</summary>
+        <div class="body">
+          <table>
+            <thead>
+              <tr>
+                <th>Feature</th>
+                <th>Process Code</th>
+                <th>Primary Tables</th>
+                <th>Reference04</th>
+                <th>Reference05</th>
+                <th>Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Portal login and session</td>
+                <td><code>GPLOGIN</code></td>
+                <td><code>GuestPortal_Logins</code>, <code>GuestPortal_Logins_Logs</code></td>
+                <td><code>LoginId</code> / <code>ReservationHeaderId</code></td>
+                <td><code>LoginCreated</code>, <code>SessionRefill</code>, <code>MagicLink</code></td>
+                <td>There is already evidence of Guest Portal audit usage on login-related flow.</td>
+              </tr>
+              <tr>
+                <td>Profile update</td>
+                <td><code>GPPROFILE</code></td>
+                <td><code>GuestProfiles</code>, profile-linked child tables</td>
+                <td><code>GuestProfileId</code></td>
+                <td><code>ProfileUpdate</code></td>
+                <td>Include contact and portal user-detail updates where Guest Portal drives the change.</td>
+              </tr>
+              <tr>
+                <td>Pre-arrival / quick check-in</td>
+                <td><code>GPCHECKIN</code></td>
+                <td>quick check-in parameter tables, reservation/profile-linked writes</td>
+                <td><code>ReservationHeaderId</code></td>
+                <td><code>QuickCheckIn</code>, <code>ValidationPassed</code></td>
+                <td>Validation failure can only be audited if a failure row is persisted.</td>
+              </tr>
+              <tr>
+                <td>Room requests</td>
+                <td><code>GPROOMREQ</code></td>
+                <td><code>GuestPortal_RoomRequest</code>, <code>GuestPortal_RoomRequestWiseActions</code></td>
+                <td><code>RoomRequestId</code></td>
+                <td><code>RequestCreate</code>, <code>StatusUpdate</code></td>
+                <td>Audit both request header changes and action-row inserts.</td>
+              </tr>
+              <tr>
+                <td>Complaints</td>
+                <td><code>GPCOMPLAINT</code></td>
+                <td><code>GuestPortal_GuestComplaints</code>, <code>GuestPortal_GuestComplaintWiseActions</code></td>
+                <td><code>ComplaintId</code></td>
+                <td><code>ComplaintCreate</code>, <code>ComplaintAction</code></td>
+                <td>Split complaint row changes and complaint action rows into separate audit entries.</td>
+              </tr>
+              <tr>
+                <td>Notifications and messaging</td>
+                <td><code>GPNOTIFY</code></td>
+                <td><code>GuestPortal_GuestNotifications</code>, <code>GuestPortal_Notifications</code></td>
+                <td><code>NotificationId</code></td>
+                <td><code>EmailSent</code>, <code>WhatsAppSent</code>, <code>Read</code></td>
+                <td>Use only when the send/read state is persisted to a row.</td>
+              </tr>
+              <tr>
+                <td>Laundry</td>
+                <td><code>GPLAUNDRY</code></td>
+                <td><code>GuestPortal_LaundryHeaders</code>, <code>GuestPortal_LaundryDetails</code></td>
+                <td><code>LaundryHeaderId</code></td>
+                <td><code>LaundryCreate</code>, <code>LaundryStatus</code></td>
+                <td>Header and detail rows should both be considered where materially changed.</td>
+              </tr>
+              <tr>
+                <td>POS order</td>
+                <td><code>GPPOS</code></td>
+                <td><code>GuestPortal_POSOrderHeader</code>, <code>GuestPortal_POSOrderDetail</code></td>
+                <td><code>POSOrderHeaderId</code></td>
+                <td><code>OrderCreate</code>, <code>StatusUpdate</code></td>
+                <td>Include child rows and status tables where business meaning changes.</td>
+              </tr>
+              <tr>
+                <td>Payment and settlement</td>
+                <td><code>GPPAY</code></td>
+                <td><code>GuestPortal_AdvancePaymentRequests</code>, <code>GuestPortal_PaymentResponses</code>, settlement tables</td>
+                <td><code>PaymentResponseId</code> / <code>AdvanceRequestId</code></td>
+                <td><code>PaymentAttempt</code>, <code>PaymentResponse</code>, <code>SettleBill</code></td>
+                <td>Only persisted attempts and responses are auditable through this SP.</td>
+              </tr>
+              <tr>
+                <td>Stay changes</td>
+                <td><code>GPSTAY</code></td>
+                <td><code>GuestPortal_StayChangeRequest</code>, related reservation writes</td>
+                <td><code>StayChangeRequestId</code></td>
+                <td><code>StayChangeCreate</code>, <code>StayChangeStatus</code></td>
+                <td>Map linked reservation-table changes to the same reservation context.</td>
+              </tr>
+              <tr>
+                <td>Transport</td>
+                <td><code>GPTRANSPORT</code></td>
+                <td><code>GuestPortal_Transports</code></td>
+                <td><code>TransportId</code></td>
+                <td><code>TransportCreate</code>, <code>TransportCancel</code></td>
+                <td>Audit booking row changes and action rows if present.</td>
+              </tr>
+              <tr>
+                <td>Wake-up calls</td>
+                <td><code>GPWAKE</code></td>
+                <td><code>GuestPortal_WakeupCalls</code></td>
+                <td><code>WakeupCallId</code></td>
+                <td><code>WakeupCreate</code>, <code>WakeupDelete</code></td>
+                <td>Simple lifecycle feature with direct row-level audit candidate.</td>
+              </tr>
+              <tr>
+                <td>Feedback</td>
+                <td><code>GPFEEDBACK</code></td>
+                <td><code>GuestPortal_FeedbackAnswers</code>, rating-linked tables</td>
+                <td><code>FeedbackAnswerId</code></td>
+                <td><code>FeedbackSubmit</code></td>
+                <td>Usually insert-heavy rather than update-heavy.</td>
+              </tr>
+              <tr>
+                <td>API technical persistence</td>
+                <td><code>GPAPI</code></td>
+                <td>API log tables, mobile POS document logs, send-document logs</td>
+                <td><code>LogId</code> / business id</td>
+                <td><code>API:&lt;OperationName&gt;</code></td>
+                <td>Use only for persisted integration events that do not fit a business feature better.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+
+      <details>
+        <summary>Metadata that must be added before procedure changes</summary>
+        <div class="body">
+          <div class="grid-3">
+            <div class="card">
+              <h3>AuditTrialModules</h3>
+              <p>Add module code <code>GP</code> with display name <code>GuestPortal</code>.</p>
+            </div>
+            <div class="card">
+              <h3>AuditTrialProcesses</h3>
+              <p>Add the 14 Guest Portal process codes defined in this plan.</p>
+            </div>
+            <div class="card">
+              <h3>AuditTrialReferenceTables</h3>
+              <p>Add lookup mappings for IDs that need readable audit output, such as status, type, guest, reservation, room, and POS references.</p>
+            </div>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <section id="rollout">
+      <h2>Recommended Rollout Plan</h2>
+      <div class="flow">
+        <div class="step">
+          <div class="n">1</div>
+          <div>
+            <h3>Inventory and mapping pass</h3>
+            <p>
+              Build the final procedure-to-table map from the working database scripts. For every Guest Portal write path,
+              identify the actual persisted tables and the business feature code to assign.
+            </p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="n">2</div>
+          <div>
+            <h3>Metadata seeding</h3>
+            <p>
+              Create the <code>GP</code> module, process rows, and reference-table mapping rows before any procedure call additions.
+            </p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="n">3</div>
+          <div>
+            <h3>High-value feature implementation first</h3>
+            <p>
+              Start with login, profile/check-in, room requests, complaints, notifications, POS, and payments.
+              These give the highest operational visibility first.
+            </p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="n">4</div>
+          <div>
+            <h3>Secondary feature implementation</h3>
+            <p>
+              Extend to laundry, stay change, transport, wake-up calls, feedback, and API persistence logs.
+            </p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="n">5</div>
+          <div>
+            <h3>Validation cycle</h3>
+            <p>
+              For each feature, verify one <code>I</code>, one <code>U</code>, and one <code>D</code> where applicable,
+              then confirm rows in <code>AuditTrailMaster</code>, <code>AuditTrailDetail</code>, and processed output.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="risks">
+      <h2>Constraints, Risks, and Interpretation Notes</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Area</th>
+            <th>Planning Note</th>
+            <th>Impact</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Write mechanism</td>
+            <td>This plan uses <code>HotelResWeb_AuditTail_WriteToLog</code> only.</td>
+            <td class="warn">Old/new accuracy depends on normal history snapshot behavior in the existing SP.</td>
+          </tr>
+          <tr>
+            <td>Transient events</td>
+            <td>Validation failures, API calls, email sends, and WhatsApp sends are auditable only if they persist to a row.</td>
+            <td class="danger">No persisted row means this SP has nothing to audit.</td>
+          </tr>
+          <tr>
+            <td>Feature overlap</td>
+            <td>Some Guest Portal procedures update base FO tables instead of <code>GuestPortal_*</code> tables.</td>
+            <td class="ok">Still audit under module <code>GP</code> if the driver is a Guest Portal flow.</td>
+          </tr>
+          <tr>
+            <td>Reference discipline</td>
+            <td>Inconsistent use of reference fields will make reporting weak and hard to filter.</td>
+            <td class="danger">Reference usage must be standardized before rollout.</td>
+          </tr>
+          <tr>
+            <td>Procedure changes</td>
+            <td>No stored procedure should be modified until you approve the exact target list and call placements.</td>
+            <td class="ok">This keeps rollout controlled and reviewable.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </div>
+</body>
+</html>

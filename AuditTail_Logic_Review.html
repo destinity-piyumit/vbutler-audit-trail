@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AuditTail Logic Review</title>
+  <style>
+    :root {
+      --bg: #f4f1ea;
+      --panel: #fbfaf7;
+      --ink: #1d2426;
+      --muted: #5b676c;
+      --line: #d6cec0;
+      --accent: #0d6b78;
+      --accent-2: #6c4d9e;
+      --warn: #9c5d15;
+      --danger: #8f2f2f;
+      --shadow: 0 18px 40px rgba(29, 36, 38, 0.08);
+      --radius: 8px;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "Helvetica Neue", sans-serif;
+      color: var(--ink);
+      background:
+        linear-gradient(180deg, rgba(13,107,120,0.06), rgba(13,107,120,0) 28%),
+        var(--bg);
+    }
+
+    .wrap {
+      width: min(1280px, calc(100vw - 32px));
+      margin: 0 auto;
+      padding: 24px 0 48px;
+    }
+
+    header {
+      display: grid;
+      grid-template-columns: 1.4fr 0.9fr;
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+
+    .hero, .side, section, details, .stat, .node {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    .hero {
+      padding: 28px;
+    }
+
+    .hero h1 {
+      margin: 0 0 10px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(2rem, 2.6vw, 3.2rem);
+      font-weight: 700;
+      line-height: 1.03;
+    }
+
+    .hero p {
+      margin: 0;
+      max-width: 70ch;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    .side {
+      padding: 20px;
+      display: grid;
+      gap: 14px;
+      align-content: start;
+    }
+
+    .meta {
+      display: grid;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 0.96rem;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin: 18px 0 26px;
+    }
+
+    .stat {
+      padding: 16px;
+      min-height: 108px;
+    }
+
+    .stat .k {
+      font-size: 0.76rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .stat .v {
+      margin-top: 8px;
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .stat .s {
+      margin-top: 6px;
+      color: var(--muted);
+      line-height: 1.35;
+      font-size: 0.92rem;
+    }
+
+    nav {
+      position: sticky;
+      top: 12px;
+      z-index: 1;
+      margin-bottom: 18px;
+    }
+
+    .toc {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 12px;
+      background: rgba(251, 250, 247, 0.92);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      backdrop-filter: blur(8px);
+    }
+
+    .toc a {
+      text-decoration: none;
+      color: var(--ink);
+      padding: 8px 12px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      font-size: 0.92rem;
+      background: #fff;
+    }
+
+    section {
+      padding: 22px;
+      margin-bottom: 18px;
+    }
+
+    h2 {
+      margin: 0 0 12px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 1.65rem;
+    }
+
+    h3 {
+      margin: 0 0 10px;
+      font-size: 1.05rem;
+    }
+
+    p, li {
+      line-height: 1.55;
+    }
+
+    .muted { color: var(--muted); }
+    .pill {
+      display: inline-block;
+      margin: 0 8px 8px 0;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: #fff;
+      font-size: 0.9rem;
+    }
+
+    .two-col, .three-col {
+      display: grid;
+      gap: 14px;
+    }
+
+    .two-col { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .three-col { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+    .card {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 16px;
+      background: #fff;
+    }
+
+    .flow {
+      display: grid;
+      gap: 12px;
+    }
+
+    .flow-step {
+      display: grid;
+      grid-template-columns: 42px 1fr;
+      gap: 12px;
+      align-items: start;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #fff;
+    }
+
+    .flow-step .n {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 700;
+    }
+
+    details {
+      padding: 0;
+      overflow: hidden;
+    }
+
+    details + details { margin-top: 12px; }
+
+    summary {
+      cursor: pointer;
+      list-style: none;
+      padding: 16px 18px;
+      font-weight: 600;
+      background: linear-gradient(180deg, rgba(13,107,120,0.06), transparent);
+    }
+
+    summary::-webkit-details-marker { display: none; }
+
+    .details-body {
+      padding: 0 18px 18px;
+      border-top: 1px solid var(--line);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    th, td {
+      text-align: left;
+      vertical-align: top;
+      padding: 12px 10px;
+      border-bottom: 1px solid var(--line);
+      line-height: 1.45;
+    }
+
+    th {
+      font-size: 0.84rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      background: rgba(13,107,120,0.05);
+    }
+
+    .tag-risk {
+      color: var(--danger);
+      font-weight: 700;
+    }
+
+    .tag-note {
+      color: var(--warn);
+      font-weight: 700;
+    }
+
+    .mindmap {
+      overflow-x: auto;
+      padding-bottom: 8px;
+    }
+
+    .tree {
+      min-width: 980px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .tree ul {
+      padding-top: 22px;
+      position: relative;
+      white-space: nowrap;
+      margin: 0;
+    }
+
+    .tree li {
+      display: inline-block;
+      text-align: center;
+      list-style-type: none;
+      position: relative;
+      padding: 22px 10px 0;
+      vertical-align: top;
+    }
+
+    .tree li::before,
+    .tree li::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      right: 50%;
+      width: 50%;
+      height: 22px;
+      border-top: 1px solid var(--line);
+    }
+
+    .tree li::after {
+      right: auto;
+      left: 50%;
+      border-left: 1px solid var(--line);
+    }
+
+    .tree li:only-child::before,
+    .tree li:only-child::after {
+      display: none;
+    }
+
+    .tree li:only-child {
+      padding-top: 0;
+    }
+
+    .tree li:first-child::before,
+    .tree li:last-child::after {
+      border: 0;
+    }
+
+    .tree li:last-child::before {
+      border-right: 1px solid var(--line);
+      border-radius: 0 6px 0 0;
+    }
+
+    .tree li:first-child::after {
+      border-radius: 6px 0 0 0;
+    }
+
+    .tree ul ul::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 50%;
+      width: 0;
+      height: 22px;
+      border-left: 1px solid var(--line);
+    }
+
+    .node {
+      display: inline-block;
+      min-width: 160px;
+      max-width: 240px;
+      padding: 12px 14px;
+      text-align: left;
+      background: #fff;
+    }
+
+    .node strong {
+      display: block;
+      margin-bottom: 6px;
+    }
+
+    .foot {
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    code {
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 0.92em;
+      background: rgba(13,107,120,0.06);
+      border: 1px solid rgba(13,107,120,0.12);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    @media (max-width: 960px) {
+      header, .stats, .two-col, .three-col {
+        grid-template-columns: 1fr;
+      }
+      .wrap { width: min(100vw - 20px, 1280px); }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="hero">
+        <h1>AuditTail Folder Logic Review</h1>
+        <p>
+          This review covers the full behavior present in <code>HotelResWeb_AuditTail.sql</code> and
+          <code>HotelResWeb_AuditTail_WriteToLog.sql</code>. The folder implements an audit database, a
+          row-diff logging procedure in <code>HotelResWeb</code>, downstream processors for display-ready audit data,
+          report procedures, and a separate purchase order and tax calculation branch embedded in the same script.
+        </p>
+      </div>
+      <div class="side">
+        <div>
+          <h3>Reviewed Files</h3>
+          <div class="meta">
+            <div><code>HotelResWeb_AuditTail.sql</code></div>
+            <div><code>HotelResWeb_AuditTail_WriteToLog.sql</code></div>
+          </div>
+        </div>
+        <div>
+          <h3>High-Level Conclusion</h3>
+          <p class="muted">
+            The folder is not a pure audit package. It mixes audit infrastructure with operational procurement logic,
+            and several procedures depend on external application objects not defined here.
+          </p>
+        </div>
+      </div>
+    </header>
+
+    <div class="stats">
+      <div class="stat">
+        <div class="k">Scripts</div>
+        <div class="v">2</div>
+        <div class="s">One full database bootstrap and one logging procedure patch.</div>
+      </div>
+      <div class="stat">
+        <div class="k">Tables</div>
+        <div class="v">79</div>
+        <div class="s">67 history tables and 12 supporting tables.</div>
+      </div>
+      <div class="stat">
+        <div class="k">Procedures</div>
+        <div class="v">15</div>
+        <div class="s">14 in the main script plus <code>HotelResWeb_AuditTail_WriteToLog</code>.</div>
+      </div>
+      <div class="stat">
+        <div class="k">Functions</div>
+        <div class="v">2</div>
+        <div class="s"><code>GetNextDocNo</code> and <code>SplitOnUpperCase</code>.</div>
+      </div>
+    </div>
+
+    <nav>
+      <div class="toc">
+        <a href="#mindmap">Mind Map</a>
+        <a href="#scope">Scope</a>
+        <a href="#flow">Audit Flow</a>
+        <a href="#objects">Objects by Role</a>
+        <a href="#procedures">Procedure Logic</a>
+        <a href="#dependencies">Dependencies</a>
+        <a href="#observations">Observations</a>
+      </div>
+    </nav>
+
+    <section id="mindmap">
+      <h2>Mind Map</h2>
+      <div class="mindmap">
+        <div class="tree">
+          <ul>
+            <li>
+              <div class="node">
+                <strong>AuditTail Folder</strong>
+                Bootstrap DB, capture row diffs, process audit history, expose reports, and include PO/tax logic.
+              </div>
+              <ul>
+                <li>
+                  <div class="node">
+                    <strong>Capture</strong>
+                    <code>HotelResWeb_AuditTail_WriteToLog</code> computes diffs and appends history snapshots.
+                  </div>
+                  <ul>
+                    <li><div class="node"><strong>Read current row</strong> Dynamic SQL over the source table.</div></li>
+                    <li><div class="node"><strong>Read previous snapshot</strong> Last row from <code>*_History</code>.</div></li>
+                    <li><div class="node"><strong>Store raw audit</strong> <code>AuditTrailMaster</code> + <code>AuditTrailDetail</code>.</div></li>
+                  </ul>
+                </li>
+                <li>
+                  <div class="node">
+                    <strong>Audit Database</strong>
+                    67 history tables plus processing, metadata, and session tables.
+                  </div>
+                  <ul>
+                    <li><div class="node"><strong>Core tables</strong> Master, detail, processed, error log.</div></li>
+                    <li><div class="node"><strong>Metadata</strong> Modules, processes, actions, reference lookups.</div></li>
+                    <li><div class="node"><strong>Sessions</strong> Active login and login attempts.</div></li>
+                  </ul>
+                </li>
+                <li>
+                  <div class="node">
+                    <strong>Processing</strong>
+                    Raw codes and IDs are converted into display-ready values.
+                  </div>
+                  <ul>
+                    <li><div class="node"><strong><code>AuditTrail_Process</code></strong> Batch processor for unprocessed events.</div></li>
+                    <li><div class="node"><strong>Agent variant</strong> Same logic, limited to process codes <code>AC</code>, <code>AU</code>, <code>AAC</code>, <code>AAU</code>.</div></li>
+                  </ul>
+                </li>
+                <li>
+                  <div class="node">
+                    <strong>Query &amp; Reports</strong>
+                    JSON timeline output, tabular extracts, parameter labels, reservation reports.
+                  </div>
+                </li>
+                <li>
+                  <div class="node">
+                    <strong>Procurement Branch</strong>
+                    XML purchase order ingestion, tax breakup, PR linking, approval, mail, charges.
+                  </div>
+                </li>
+                <li>
+                  <div class="node">
+                    <strong>External Dependencies</strong>
+                    Application tables and functions outside this folder are required for full execution.
+                  </div>
+                </li>
+              </ul>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="scope">
+      <h2>Scope of the Folder</h2>
+      <div class="two-col">
+        <div class="card">
+          <h3>What is fully defined here</h3>
+          <p>
+            The script creates the <code>HotelResWeb_AuditTail</code> database, 67 <code>*_History</code> tables,
+            the core audit event tables, lookup metadata tables, utility functions, report procedures, and two audit processors.
+          </p>
+          <div class="pill">Audit DB bootstrap</div>
+          <div class="pill">History storage</div>
+          <div class="pill">Processed audit feed</div>
+          <div class="pill">Report procedures</div>
+        </div>
+        <div class="card">
+          <h3>What is only referenced</h3>
+          <p>
+            The logging and procurement code expects the operational <code>HotelResWeb</code> schema to exist. That includes
+            tables such as <code>PoHeaders</code>, <code>PoDetails</code>, <code>RequestHeaders</code>, <code>Suppliers</code>,
+            <code>Companies</code>, <code>FOSettings</code>, and helper functions or procedures that are not defined in this folder.
+          </p>
+          <div class="pill">Cross-database lookups</div>
+          <div class="pill">External app functions</div>
+          <div class="pill">No seed data for audit metadata</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="flow">
+      <h2>Primary Audit Execution Flow</h2>
+      <div class="flow">
+        <div class="flow-step">
+          <div class="n">1</div>
+          <div>
+            <h3>WriteToLog captures a change in the source database</h3>
+            <p>
+              <code>dbo.HotelResWeb_AuditTail_WriteToLog</code> runs in <code>HotelResWeb</code>. It resolves the username from
+              <code>CentralAccessDB..Central_Users</code>, the current DB name, and the latest IP from
+              <code>HotelResWeb_AuditTail..UserWiseActiveLogin</code>.
+            </p>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="n">2</div>
+          <div>
+            <h3>It ensures a matching history table exists</h3>
+            <p>
+              If <code>&lt;TableName&gt;_History</code> does not exist in the audit DB, the procedure dynamically builds it from
+              <code>INFORMATION_SCHEMA.COLUMNS</code> and prefixes every row with <code>AuditLoggedTxnDateTime</code> and
+              <code>AuditReferecePropertyId</code>.
+            </p>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="n">3</div>
+          <div>
+            <h3>It computes the row diff with JSON</h3>
+            <p>
+              Current and previous row snapshots are serialized with <code>FOR JSON AUTO</code>, parsed with <code>OPENJSON</code>,
+              then compared field-by-field. Differences are written into <code>AuditTrailDetail</code>, while the event header lands in
+              <code>AuditTrailMaster</code>.
+            </p>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="n">4</div>
+          <div>
+            <h3>It appends the new row snapshot into history</h3>
+            <p>
+              The final dynamic insert copies the full current source row into <code>HotelResWeb_AuditTail..&lt;TableName&gt;_History</code>.
+              For agent approval mode it filters by <code>CompanyId</code>; otherwise it filters by <code>Id</code>.
+            </p>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="n">5</div>
+          <div>
+            <h3>The processor converts raw IDs into display values</h3>
+            <p>
+              <code>AuditTrail_Process</code> and <code>AuditTrail_Process_Agent_Activity_Log</code> read unprocessed rows,
+              resolve reference IDs through <code>AuditTrialReferenceTables</code>, generate user-facing names with
+              <code>SplitOnUpperCase</code>, populate <code>AuditTrailProcessed</code>, and mark the raw rows processed.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="objects">
+      <h2>Objects by Role</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Role</th>
+            <th>Objects</th>
+            <th>Purpose</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Core audit event store</td>
+            <td><code>AuditTrailMaster</code>, <code>AuditTrailDetail</code>, <code>AuditTrailProcessed</code>, <code>AuditTrailErrorLog</code></td>
+            <td>Raw audit headers, changed fields, processed display feed, and processor error capture.</td>
+          </tr>
+          <tr>
+            <td>Audit metadata</td>
+            <td><code>AuditTrialModules</code>, <code>AuditTrialProcesses</code>, <code>AuditTrialActions</code>, <code>AuditTrialReferenceTables</code></td>
+            <td>Maps codes to readable labels and defines ID-to-name lookup rules.</td>
+          </tr>
+          <tr>
+            <td>History mirrors</td>
+            <td>67 <code>*_History</code> tables, for example <code>ReservationHeaders_History</code>, <code>PoHeaders_History</code>, <code>StockItemHeaders_History</code></td>
+            <td>Stores full row snapshots for audited operational tables.</td>
+          </tr>
+          <tr>
+            <td>Utility and numbering</td>
+            <td><code>GetNextDocNo</code>, <code>UpdateNextDocNo</code>, <code>DocumentNumbers</code></td>
+            <td>Formats prefixed document numbers and increments sequence state.</td>
+          </tr>
+          <tr>
+            <td>Session tracking</td>
+            <td><code>UserWiseActiveLogin</code>, <code>UserWiseLoginAttempts</code></td>
+            <td>Stores login session and request origin data used by audit capture.</td>
+          </tr>
+          <tr>
+            <td>Reporting surface</td>
+            <td><code>AuditTrial_W_Select</code>, <code>AuditTrial_W_Select_TabulerFormat</code>, <code>Report_AuditTrail_Parameters_Select</code>, reservation reports</td>
+            <td>Exposes filtered audit timelines, flattened rows, display labels, and reservation-specific extracts.</td>
+          </tr>
+          <tr>
+            <td>Procurement branch</td>
+            <td><code>SP_InsertPurchaseOrder</code>, tax breakup procedures</td>
+            <td>Parses XML purchase orders, inserts header/detail rows, calculates taxes, links PRs, and triggers approvals.</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="foot">
+        Additional structural note: no foreign keys were found in this script, so object relationships are enforced procedurally rather than by declarative constraints.
+      </p>
+    </section>
+
+    <section id="procedures">
+      <h2>Procedure and Function Logic</h2>
+
+      <details open>
+        <summary>Capture and Processing Layer</summary>
+        <div class="details-body">
+          <table>
+            <thead>
+              <tr>
+                <th>Object</th>
+                <th>Logic Summary</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>HotelResWeb_AuditTail_WriteToLog</code></td>
+                <td>Captures a source-row change, lazily creates a history table if needed, compares current vs latest history snapshot through JSON, writes to <code>AuditTrailMaster</code> and <code>AuditTrailDetail</code>, then appends the new history row.</td>
+              </tr>
+              <tr>
+                <td><code>AuditTrail_Process</code></td>
+                <td>Batch-processes up to 1000 unprocessed audit headers older than 10 seconds, resolves foreign-key-like values through <code>AuditTrialReferenceTables</code>, creates readable field labels, inserts <code>AuditTrailProcessed</code>, and marks raw rows processed.</td>
+              </tr>
+              <tr>
+                <td><code>AuditTrail_Process_Agent_Activity_Log</code></td>
+                <td>Same processor pattern, but only for process codes <code>AC</code>, <code>AU</code>, <code>AAC</code>, and <code>AAU</code>, with the timing gate commented out.</td>
+              </tr>
+              <tr>
+                <td><code>SplitOnUpperCase</code></td>
+                <td>Builds display labels from technical names by inserting spaces before uppercase characters. Used for field names and table descriptions.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+
+      <details>
+        <summary>Audit Query and Reporting Layer</summary>
+        <div class="details-body">
+          <table>
+            <thead>
+              <tr>
+                <th>Object</th>
+                <th>Logic Summary</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>AuditTrial_W_Select</code></td>
+                <td>Returns a timeline-style audit result. It filters raw trail IDs by date or keyword, excludes processes marked <code>IsNeedToShow = 0</code>, and emits one row per audit header with a JSON payload of field changes from <code>AuditTrailProcessed</code>.</td>
+              </tr>
+              <tr>
+                <td><code>AuditTrial_W_Select_TabulerFormat</code></td>
+                <td>Reads directly from <code>AuditTrailProcessed</code> and returns a flat report-oriented result set. It supports property, module, process, user, date range, and reference-number filtering across the five reference fields.</td>
+              </tr>
+              <tr>
+                <td><code>AuditTrialProcesses_W_Select</code></td>
+                <td>Simple list procedure that returns all rows from <code>AuditTrialProcesses</code>.</td>
+              </tr>
+              <tr>
+                <td><code>Report_AuditTrail_Parameters_Select</code></td>
+                <td>Converts selected filter IDs into display labels using <code>CentralAccessDB..Central_Properties</code>, <code>CentralAccessDB..Central_Users</code>, and the local audit metadata tables.</td>
+              </tr>
+              <tr>
+                <td><code>Report_ReservationChanges</code></td>
+                <td>Returns reservation-related audit headers keyed by <code>Reference01 = @ReservationNo</code>.</td>
+              </tr>
+              <tr>
+                <td><code>Report_ReservationChanges_Subreport</code></td>
+                <td>Returns the field-level old and new values for the same reservation reference.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+
+      <details>
+        <summary>Numbering, Purchase Order, and Tax Layer</summary>
+        <div class="details-body">
+          <table>
+            <thead>
+              <tr>
+                <th>Object</th>
+                <th>Logic Summary</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>GetNextDocNo</code> / <code>UpdateNextDocNo</code></td>
+                <td>Reads and advances sequence state from <code>DocumentNumbers</code>.</td>
+              </tr>
+              <tr>
+                <td><code>SP_InsertPurchaseOrder</code></td>
+                <td>Parses purchase-order XML with <code>OPENXML</code>, groups items by supplier and location, generates document numbers, inserts <code>PoHeaders</code> and <code>PoDetails</code>, recalculates totals, links request records, writes tax rows, triggers approval setup, optionally sends mail, and persists additional charges.</td>
+              </tr>
+              <tr>
+                <td><code>SP_Select_StockItemWiseTaxAmount3</code></td>
+                <td>Builds a tax breakup from <code>TaxGroupDetails</code> using either the stock item or supplier-specific tax group and returns one row per tax type.</td>
+              </tr>
+              <tr>
+                <td><code>SP_Select_StockItemWiseTaxAmount3ForPO</code></td>
+                <td>Variant of the tax breakup logic that can use <code>TaxGroupDetails_History</code> for older purchase orders, based on the PO creation date.</td>
+              </tr>
+              <tr>
+                <td><code>SP_Select_StockItemWiseTotalTaxAmount2</code></td>
+                <td>Applies discount rules, calls <code>SP_Select_StockItemWiseTaxAmount3</code>, and returns the summed item tax amount.</td>
+              </tr>
+              <tr>
+                <td><code>SP_Select_StockItemWiseTotalTaxAmount2_ForPO</code></td>
+                <td>Uses old or current tax logic depending on PO age, then returns the aggregated tax amount.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+
+    <section id="dependencies">
+      <h2>External Dependencies and Hidden Assumptions</h2>
+      <div class="three-col">
+        <div class="card">
+          <h3>Cross-database reads</h3>
+          <p>
+            <code>CentralAccessDB..Central_Users</code> and <code>CentralAccessDB..Central_Properties</code> are required for
+            usernames and report labels. The write procedure also reads <code>HotelResWeb_AuditTail..UserWiseActiveLogin</code>.
+          </p>
+        </div>
+        <div class="card">
+          <h3>Application objects not in this folder</h3>
+          <p>
+            The procurement branch requires <code>PoHeaders</code>, <code>PoDetails</code>, <code>RequestHeaders</code>,
+            <code>RequestDetails</code>, <code>Companies</code>, <code>Suppliers</code>, <code>DeliveryAddressDetails</code>,
+            <code>ApprovalLogs</code>, and more.
+          </p>
+        </div>
+        <div class="card">
+          <h3>Helper functions and procedures</h3>
+          <p>
+            Execution also depends on <code>FN_GetNextDocumentNumber</code>, <code>FN_GetTransactionDate</code>,
+            <code>FN_GetStockItemWiseTotalTax</code>, <code>FN_GetUnitConvertionRate</code>, <code>FN_GetMasterUnitID</code>,
+            <code>SP_InsertApprovalLevelForRequest</code>, and <code>SendReuestMail</code>.
+          </p>
+        </div>
+      </div>
+      <p class="foot">
+        Important: the audit metadata tables <code>AuditTrialModules</code>, <code>AuditTrialProcesses</code>,
+        <code>AuditTrialActions</code>, and <code>AuditTrialReferenceTables</code> are created here but no seed inserts were found in this folder.
+        Processing and reporting quality therefore depends on external data population.
+      </p>
+    </section>
+
+    <section id="observations">
+      <h2>Implementation Observations</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Area</th>
+            <th>Observation</th>
+            <th>Impact</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Separation of concerns</td>
+            <td>The main bootstrap script mixes audit infrastructure with purchase-order and tax procedures.</td>
+            <td><span class="tag-note">Note:</span> deployment and maintenance scope is broader than the file name suggests.</td>
+          </tr>
+          <tr>
+            <td>Dynamic SQL</td>
+            <td><code>HotelResWeb_AuditTail_WriteToLog</code> and the processors build SQL strings from table names, field names, and values.</td>
+            <td><span class="tag-risk">Risk:</span> review of caller-controlled inputs is important before reusing this pattern.</td>
+          </tr>
+          <tr>
+            <td>Keyword search logic</td>
+            <td><code>AuditTrial_W_Select</code> uses <code>DatabaseName = @DatabaseName AND LEN(@Keyword) = 0 OR (...)</code> without parentheses.</td>
+            <td><span class="tag-risk">Risk:</span> keyword searches can escape the intended database filter because <code>OR</code> takes over the predicate.</td>
+          </tr>
+          <tr>
+            <td>Processor timing</td>
+            <td>The comment says processing happens after 30 seconds, but the code checks <code>DATEDIFF(SECOND, LogDate, GETDATE()) &gt; 10</code>.</td>
+            <td><span class="tag-note">Note:</span> comment and behavior are inconsistent.</td>
+          </tr>
+          <tr>
+            <td>Debug output</td>
+            <td><code>SP_InsertPurchaseOrder</code> contains multiple bare <code>SELECT</code> statements used for debugging.</td>
+            <td><span class="tag-risk">Risk:</span> extra result sets can break callers expecting a clean stored procedure contract.</td>
+          </tr>
+          <tr>
+            <td>Declarative constraints</td>
+            <td>No foreign keys were found in the script.</td>
+            <td><span class="tag-note">Note:</span> relationship integrity appears to rely on procedural logic and application discipline.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </div>
+</body>
+</html>
